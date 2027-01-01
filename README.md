@@ -1,33 +1,65 @@
-### NYC Taxi Data Analysis and Trip Duration Prediction
+# NYC taxi trip duration prediction
 
+An analysis of all 10.9 million yellow taxi trips in New York City in January 2016, and a model that predicts how long a trip will take.
 
-#### Abstract
-This project delves into forecasting journey times using NYC Yellow Taxi Ride Data for January 2016 sourced from NYC.gov. The study utilizes preprocessing techniques including winsorization and dummy encoding, and employs machine learning models like XGBoost Regressor, Random Forest Regressor, and Multiple Linear Regression for prediction. Results indicate XGBoost Regressor outperformed other models, showcasing the efficacy of ensemble models in trip duration forecasting.
+**Result:** the best model, XGBoost, is off by 3.2 minutes on average, and 81% of its predictions are within 5 minutes.
 
-#### Dataset
-The dataset comprises Yellow Taxi Trip Record Data for January 2016, featuring various attributes including pickup/dropoff datetime, passenger count, trip distance, and fare details. Preprocessing steps involved handling duplicates, null values, and converting datetime columns.
+## Model results
 
-#### Data Preparation and Cleaning
-Elimination of Duplicates, Handling Null Values, Date Conversion, Feature Deletion, and Outlier Analysis were crucial steps in preparing the dataset for analysis.
+Each model was trained on 800,000 trips and tested on 200,000 others, using distance, pickup hour, weekday, passenger count, vendor and rate code.
 
-#### Research Questions
-Can NYC taxi ride durations be accurately predicted based on factors like time, distance, and day of the week? The study also aims to explore differences between actual and predicted trip durations.
+| Model | R² | RMSE (minutes) | Average error (minutes) |
+|---|---|---|---|
+| Baseline: always guess the average | 0.00 | 10.12 | 7.19 |
+| Linear regression | 0.66 | 5.92 | 4.01 |
+| Random forest | 0.74 | 5.16 | 3.30 |
+| **XGBoost** | **0.75** | **5.03** | **3.21** |
 
-#### Methods
-Data analysis involved descriptive statistics and visualizations to understand data distributions. Machine learning models were employed, evaluated using R2 and RMSE metrics.
+<img src="images/actual_vs_predicted.png" alt="Scatter plot of actual and predicted trip durations. Most points are close to the perfect prediction line, and longer trips are often underestimated." width="480">
 
-#### Findings
-Insights revealed distinct travel patterns by hour, weekday, and month. Tuesdays exhibited longer trips, while Fridays witnessed peak demand, especially during evening rush hours.
+## What the data shows
 
-#### Conclusions
-Random Forest Regressor emerged as the most effective model for trip duration prediction. Discrepancies between actual and predicted durations were analyzed, informing future model adjustments.
+- **Busiest times:** 6 pm and 7 pm, and Fridays
+- **Longest trips:** around 3 pm, and on Tuesdays and Thursdays
+- **Shortest trips:** at 6 am, and at weekends
+- **Blizzard:** trips fell to about 77,000 on Saturday 23 January, compared with a Friday average of 390,000
 
-#### Limitations
-Limitations include the focus on January 2016 data and potential biases from data quality variations. Future studies could encompass broader temporal scopes and incorporate external factors like weather.
+<img src="images/duration_by_hour.png" alt="Line chart of average trip duration by pickup hour, lowest at 6 am and highest at 3 pm." width="640">
 
-#### Future Works
-Future work may include expanding temporal scope, advanced feature selection techniques, time series analysis, hyperparameter tuning, and incorporating external elements like weather data to enhance prediction realism and business impact.
+## A mistake I fixed
 
----
+The first version of this project reported a perfect R² of 1.00. That was target leakage: the features were chosen by column position, and accidentally included the trip duration and the average speed calculated from it. The models had been given the answer.
 
-This README provides an overview of the project's objectives, methodologies, findings, and implications. For detailed code implementation and analysis, please refer to the provided notebook and presentation.
+Features are now chosen by name, and limited to what could be known before a trip starts. The notebook also checks that the leaked columns are left out. The scores are lower, but they are real.
+
+[The original coursework presentation](docs/coursework_presentation.pptx) is kept as it was submitted, so its model results are out of date.
+
+## Run it
+
+You need Python 3.11. On a Mac, XGBoost also needs OpenMP: `brew install libomp`.
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+mkdir -p data
+curl -o data/yellow_tripdata_2016-01.parquet https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2016-01.parquet
+jupyter notebook taxi_trip_duration.ipynb
+```
+
+The data file is 151 MB. Running the whole notebook takes about 4 minutes on a Mac with 8 cores and 16 GB of memory.
+
+## Limitations
+
+- **Distance:** the model uses the distance actually driven. Before a real trip you would only have the planned route's distance, so live results could be slightly worse.
+- **Long trips:** the model underestimates trips of over an hour by about 25 minutes on average.
+- **One month only:** results may not apply to other seasons, and this month included a blizzard.
+- **Invalid trips removed:** 1.2% of trips were left out, such as those with no distance, or lasting under a minute or over 3 hours.
+
+## Next steps
+
+Add pickup and drop-off zones, weather and traffic, then test the model on a later month.
+
+## Data and licence
+
+Data: [NYC Taxi and Limousine Commission trip records](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page). Code: [MIT](LICENSE).
